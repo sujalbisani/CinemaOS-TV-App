@@ -363,7 +363,7 @@ class CatalogOrderViewModel @Inject constructor(
                     addonRepository.getInstalledAddons(),
                     serverCatalog.addons,
                 ) { installed, servers ->
-                    installed.enabledAddons() + servers
+                    com.nuvio.tv.core.tmdb.IndianHomeCatalogs.applyTo(installed.enabledAddons()) + servers
                 },
                 collectionsDataStore.collections,
                 layoutPreferenceDataStore.homeCatalogOrderKeys,

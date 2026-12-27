@@ -6,6 +6,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.network.safeApiCall
 import com.nuvio.tv.core.poster.withCustomPosterUrls
+import com.nuvio.tv.core.tmdb.IndianHomeCatalogs
+import com.nuvio.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.nuvio.tv.data.mapper.toDomainOrNull
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.data.mediaserver.messageRes
@@ -35,7 +37,8 @@ class CatalogRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val tmdbSourceResolver: TmdbCollectionSourceResolver
 ) : CatalogRepository {
     companion object {
         private const val TAG = "CatalogRepository"
@@ -55,6 +58,36 @@ class CatalogRepositoryImpl @Inject constructor(
         posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
     ): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
+
+        if (addonBaseUrl == IndianHomeCatalogs.BASE_URL) {
+            val source = IndianHomeCatalogs.source(catalogId)
+            if (source == null) {
+                emit(NetworkResult.Error(context.getString(R.string.tmdb_error_load_source)))
+                return@flow
+            }
+            val pageSize = IndianHomeCatalogs.PAGE_SIZE
+            tmdbSourceResolver.resolve(source, page = skip / pageSize + 1).collect { result ->
+                when (result) {
+                    is NetworkResult.Success -> emit(
+                        NetworkResult.Success(
+                            result.data.copy(
+                                addonId = addonId,
+                                addonName = addonName,
+                                addonBaseUrl = addonBaseUrl,
+                                catalogId = catalogId,
+                                catalogName = catalogName,
+                                supportsSkip = true,
+                                skipStep = pageSize,
+                                nextSkip = skip + pageSize
+                            )
+                        )
+                    )
+                    is NetworkResult.Error -> emit(result)
+                    NetworkResult.Loading -> Unit
+                }
+            }
+            return@flow
+        }
 
         if (ServerCatalog.isServerAddon(addonBaseUrl)) {
             val row = try {

@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.tmdb.IndianHomeCatalogs
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
 import com.nuvio.tv.domain.model.CatalogRow
@@ -46,7 +47,6 @@ private data class CatalogUpdateResult(
 @OptIn(FlowPreview::class)
 internal fun HomeViewModel.observeCollectionsPipeline() {
     viewModelScope.launch {
-        runCatching { collectionsDataStore.ensureCountryCatalogsSeeded() }
         collectionsDataStore.collections
             .distinctUntilChanged()
             .debounce(300)
@@ -142,7 +142,7 @@ internal fun HomeViewModel.observeInstalledAddonsPipeline() {
             val enabled = installed.enabledAddons()
                 .filterNot { com.nuvio.tv.domain.model.SportsAddon.isSportsAddon(it) }
             if (animeMode) enabled.filter { it.isAnimeKitsuAddon() }
-            else enabled.filterNot { it.isAnimeKitsuAddon() } + servers
+            else IndianHomeCatalogs.applyTo(enabled.filterNot { it.isAnimeKitsuAddon() }) + servers
         }
             .distinctUntilChanged()
             .collectLatest { addons ->
